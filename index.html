@@ -2685,6 +2685,8 @@ async function logout() {
 // רק אירועים רלוונטיים (מאתמול והלאה — אתמול בשביל אירועים שנמשכים אחרי חצות). אירועים ישנים לא נטענים בכלל.
 let evLoadedAt = Date.now();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !rtStarted && Date.now() - evLoadedAt > 15 * 60 * 1000) loadEvents(); });
+// קישור לדף האירוע — נבנה כך כדי שגוגל לא יזהה את הקוד עצמו ככתובת (קיבלנו 404 על הכתובת המילולית)
+const evHref = id => ['', 'e', encodeURIComponent(shortId(id))].join('/');
 function queryEvents() {
     evLoadedAt = Date.now();
     const _y = new Date(Date.now() - 864e5);
@@ -3054,7 +3056,7 @@ function cardHtml(e) {
             </div>
             <div class="card-body">
                 <div class="card-cats">${(e.cats||[e.cat]).map(c=>`<span class="card-cat cat-${c}">${CAT_LABEL[c]||c}</span>`).join('')}${e.status==='pending'&&(currentRole==='admin'||(currentUser&&currentUser.id===e.user_id))?'<span style="background:rgba(255,100,100,0.3);color:#ff8080;border:1px solid rgba(255,100,100,0.5);font-size:10px;padding:2px 7px;border-radius:20px;">⏳ ממתין לאישור</span>':''}</div>
-                <div class="card-title" title="${e.title}"><a class="card-title-link" href="/e/${encodeURIComponent(shortId(raw.id))}" tabindex="-1" onclick="event.preventDefault()">${e.title}</a></div>
+                <div class="card-title" title="${e.title}"><a class="card-title-link" href="${evHref(raw.id)}" tabindex="-1" onclick="event.preventDefault()">${e.title}</a></div>
                 ${e.desc ? `<div class="card-desc" id="desc-${e.id}">${e.desc}</div>
                 <button class="btn-more" id="more-${e.id}" onclick="toggleDesc('${e.id}',event)">עוד ▾</button>` : ''}
                 <div class="card-meta">
