@@ -31,7 +31,9 @@ function todayIL() { return new Date().toLocaleDateString('en-CA', { timeZone: '
 
 module.exports = async (req, res) => {
   const id = String(req.query.id || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 64);
-  const target = id ? `${SITE}/?event=${encodeURIComponent(id)}` : SITE + '/';
+  // מקור הכניסה (?src=wa מהלוח בווטסאפ וכו') — עובר הלאה לאתר, שם נספר
+  const src = String(req.query.src || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 8);
+  const target = (id ? `${SITE}/?event=${encodeURIComponent(id)}` : SITE + '/') + (src ? (id ? '&' : '?') + 'src=' + src : '');
   const ua = req.headers['user-agent'] || '';
   // חשוב: לא לשמור במטמון של Vercel — אחרת אנשים מקבלים את הדף של הרובוטים
   res.setHeader('Cache-Control', 'no-store');

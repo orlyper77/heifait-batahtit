@@ -1805,6 +1805,7 @@ a.about-press span{display:block;color:#ffb0d0;font-size:13px;margin-top:4px;}
                 <button type="button" class="adm-chip" data-w="week" onclick="waBoard('week')">השבוע</button>
                 <label class="wa-opt">תאריך אחר: <input type="date" id="wa-date" onchange="waBoard('date')"></label>
                 <label class="wa-opt"><input type="checkbox" id="wa-links" checked onchange="waBoard()"> עם קישור לכל אירוע</label>
+                <label class="wa-opt">הקישורים עבור: <select id="wa-src" onchange="waBoard()"><option value="wa">ווטסאפ</option><option value="fb">פייסבוק</option></select></label>
             </div>
             <div id="wa-out" hidden>
                 <textarea id="wa-text" rows="11" dir="rtl" aria-label="הלוח — אפשר לערוך לפני ההעתקה" oninput="waSync()"></textarea>
@@ -2385,6 +2386,7 @@ let editingId = null, currentImageData = null, pendingAction = null;
 async function init() {
     // שאילתת האירועים יוצאת מיד, במקביל לבדיקת ההתחברות (ולא אחריה) — העמוד מתמלא מהר יותר
     const evP = Promise.resolve(queryEvents()).catch(e => ({ data: null, error: e }));
+    trackSrc();
     await checkAuth();
     await loadEvents(evP);
     setupFilters();
@@ -3755,7 +3757,7 @@ function waIcon(e) { const c = [e.cat, ...(e.cats || [])].find(x => WA_ICONS[x])
 function waLine(e, links) {
     const price = e.price && e.price !== '-' ? String(e.price).trim() : 'כניסה חופשית';
     const place = waPlace(e);
-    return [waStart(e), waIcon(e) + String(e.title || '').trim(), place ? '🏛️ ' + place : '', price, e.promo ? 'קוד הטבה: ' + String(e.promo).trim() : '', links ? eventUrl(e) : ''].filter(Boolean).join('\n');
+    return [waStart(e), waIcon(e) + String(e.title || '').trim(), place ? '🏛️ ' + place : '', price, e.promo ? 'קוד הטבה: ' + String(e.promo).trim() : '', links ? eventUrl(e) + '?src=' + (document.getElementById('wa-src')?.value || 'wa') : ''].filter(Boolean).join('\n');
 }
 function waBuild(kind, links, day, rows) {
     // kind 'date': לוח של תאריך שנבחר (גם בדיעבד) — מהאירועים שנשלפו מהמסד לאותו יום
@@ -3866,9 +3868,29 @@ async function dslLoad(mode) {
     const list = [...by.values()].sort((a, b) => b.d_views - a.d_views || b.d_tickets - a.d_tickets);
     if (!list.length) { out.innerHTML = `<div class="dsl-note">אין נתונים ל${mode === 'day' ? '-' : ''}${escHtml(label)}. הנתונים נשמרים כל ערב בשעה 20:00, מהערב שאחרי הרצת ה-SQL.</div>`; return; }
     const sum = {}; DSL_KINDS.forEach(([c]) => sum[c] = list.reduce((t, r) => t + (r[c] || 0), 0));
-    out.innerHTML = `<div class="dsl-sum"><b>${escHtml(label)}</b> · ${list.length} אירועים<br>${dslLine(sum)}</div>
+    let srcHtml = '';
+    try {
+        const { data: ts, error: te } = await db.from('traffic_src').select('src,n').gte('day', from).lte('day', to);
+        if (!te && ts && ts.length) {
+            const t = {}; ts.forEach(r => t[r.src] = (t[r.src] || 0) + r.n);
+            srcHtml = '<br>הגיעו מקישורים: ' + Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, v]) => (SRC_NAME[k] || k) + ' ' + v).join(' · ');
+        }
+    } catch (_) {}
+    out.innerHTML = `<div class="dsl-sum"><b>${escHtml(label)}</b> · ${list.length} אירועים<br>${dslLine(sum)}${srcHtml}</div>
         <ul class="dsl-list">${list.map(r => `<li><b>${escHtml(r.title || 'אירוע שנמחק')}</b><span>${dslLine(r)}</span></li>`).join('')}</ul>
         <div class="dsl-note">כל יום = מ-20:00 בערב הקודם עד 20:00 (שעת הסיכום).</div>`;
+}
+// ══ מקור הכניסה: קישורים מהלוח נושאים ?src=wa / fb / ig — נספר פעם אחת לביקור (traffic_src.sql) ══
+const SRC_OK = ['wa', 'fb', 'ig', 'tg', 'qr', 'mail'], SRC_NAME = { wa: 'ווטסאפ', fb: 'פייסבוק', ig: 'אינסטגרם', tg: 'טלגרם', qr: 'QR', mail: 'מייל' };
+function trackSrc() {
+    try {
+        const u = new URL(location.href), src = (u.searchParams.get('src') || '').toLowerCase();
+        if (!u.searchParams.has('src')) return;
+        u.searchParams.delete('src'); history.replaceState(history.state, '', u.pathname + (u.searchParams.toString() ? '?' + u.searchParams : '') + u.hash);
+        if (!SRC_OK.includes(src) || sessionStorage.getItem('srcSent')) return;
+        sessionStorage.setItem('srcSent', src);
+        db.rpc('track_src', { p_src: src }).then(() => {}, () => {});
+    } catch (_) {}
 }
 async function waCopy() {
     showToast((await waCopyText(document.getElementById('wa-text').value)) ? '📋 הועתק — אפשר להדביק' : 'ההעתקה לא הצליחה — סמנו את הטקסט והעתיקו ידנית');
