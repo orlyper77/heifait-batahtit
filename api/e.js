@@ -74,7 +74,8 @@ module.exports = async (req, res) => {
     ld.location = { '@type': 'Place', name: parts[0] || e.location,
       address: { '@type': 'PostalAddress', streetAddress: parts.slice(1).join(', ') || parts[0], addressLocality: /חיפה/.test(e.location) || parts.length < 2 ? 'חיפה' : parts[parts.length - 1], addressCountry: 'IL' } };
   }
-  if (descFull) ld.description = descFull.slice(0, 5000);
+  // תמיד יש תיאור (גוגל מבקש): התיאור של האירוע, ואם אין — שם, מועד ומקום
+  ld.description = descFull ? descFull.slice(0, 5000) : [title, when].filter(Boolean).join(' — ');
   ld.image = [img];
   // מחיר: "כניסה חופשית" → 0, "₪50" / "50 ש״ח" / "40-60" → המספר הראשון
   const num = (price.replace(/,/g, '').match(/\d+(?:\.\d+)?/) || [])[0];
