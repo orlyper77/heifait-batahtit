@@ -3832,8 +3832,12 @@ function waBuild(kind, links, day, rows) {
         const range = `${waDayLabel(from).split(' ').pop()}–${waDayLabel(to).split(' ').pop()}`;
         const monthName = new Date(from + 'T12:00:00').toLocaleDateString('he-IL', { month: 'long' });
         out.push(`${HEAD}\n${kind === 'month' ? monthName + ' · ' + range : range}`);
-        [...new Set(dated.map(dayOf))].sort().forEach(day => out.push(waDayLabel(day) + '\n\n' + dated.filter(e => dayOf(e) === day).map(e => waLine(e, links)).join(sep)));
-        if (ongoing.length) out.push((kind === 'month' ? 'לאורך החודש' : 'לאורך השבוע') + '\n\n' + ongoing.map(e => waLine(e, links)).join(sep));
+        // לוח חודשי: כל אירוע בשורה אחת (שעה, שם, מקום), ומקבץ האירועים מתחת לכל תאריך
+        const short = e => [waStart(e), waIcon(e) + String(e.title || '').trim() + (e.location ? ' · ' + String(e.location).split(',')[0].trim() : '')].filter(Boolean).join(' ');
+        const fmt = kind === 'month' ? (arr => arr.map(short).join('\n')) : (arr => arr.map(e => waLine(e, links)).join(sep));
+        const gap = kind === 'month' ? '\n' : '\n\n';
+        [...new Set(dated.map(dayOf))].sort().forEach(day => out.push(waDayLabel(day) + gap + fmt(dated.filter(e => dayOf(e) === day))));
+        if (ongoing.length) out.push((kind === 'month' ? 'לאורך החודש' : 'לאורך השבוע') + gap + fmt(ongoing));
     } else {
         const rel = kind === 'tomorrow' ? 'מחר' : kind === 'date' ? '' : 'היום';
         out.push(`${HEAD}\n${waDayLabel(from)}`);
