@@ -1527,6 +1527,8 @@ a.about-press span{display:block;color:#ffb0d0;font-size:13px;margin-top:4px;}
 #nt-opts-wrap{margin-bottom:1rem;}
 /* סינון לפי אמן */
 .fbar-quick{position:relative;}
+body.adm-sticky .user-bar{position:sticky;top:0;}
+body.adm-sticky .fbar{top:var(--ubh,56px);}
 .fq-artist{max-width:46vw;overflow:hidden;text-overflow:ellipsis;}
 .fq-menu{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:60;width:min(92vw,320px);max-height:50vh;overflow:auto;background:#2a0a0a;border:1px solid rgba(255,255,255,0.25);border-radius:14px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.55);}
 .fq-menu[hidden]{display:none;}
@@ -1803,6 +1805,7 @@ a.about-press span{display:block;color:#ffb0d0;font-size:13px;margin-top:4px;}
                 <button type="button" class="adm-chip" data-w="today" onclick="waBoard('today')">היום</button>
                 <button type="button" class="adm-chip" data-w="tomorrow" onclick="waBoard('tomorrow')">מחר</button>
                 <button type="button" class="adm-chip" data-w="week" onclick="waBoard('week')">השבוע</button>
+                <button type="button" class="adm-chip" data-w="month" onclick="waBoard('month')">החודש</button>
                 <label class="wa-opt">תאריך אחר: <input type="date" id="wa-date" onchange="waBoard('date')"></label>
                 <label class="wa-opt"><input type="checkbox" id="wa-links" checked onchange="waBoard()"> עם קישור לכל אירוע</label>
                 <label class="wa-opt">הקישורים עבור: <select id="wa-src" onchange="waBoard()"><option value="wa">ווטסאפ</option><option value="fb">פייסבוק</option></select></label>
@@ -1913,6 +1916,8 @@ a.about-press span{display:block;color:#ffb0d0;font-size:13px;margin-top:4px;}
     <button type="button" class="fq-btn" data-q="week" aria-pressed="false" onclick="setQuick('week')">השבוע</button>
     <button type="button" class="fq-btn fq-artist" id="fq-artist" aria-haspopup="true" aria-expanded="false" aria-pressed="false" onclick="toggleArtistMenu(event)"><span id="fq-artist-lbl">🎨 אמנים ▾</span></button>
     <div class="fq-menu" id="fq-artist-menu" role="menu" aria-label="סינון לפי אמן" hidden></div>
+    <button type="button" class="fq-btn fq-artist" id="fq-price" aria-haspopup="true" aria-expanded="false" aria-pressed="false" onclick="togglePriceMenu(event)"><span id="fq-price-lbl">💰 מחיר ▾</span></button>
+    <div class="fq-menu" id="fq-price-menu" role="menu" aria-label="סינון לפי מחיר" hidden></div>
   </div>
   <div class="toolbar-cats fbar-cats" id="fbar-cats">
         <button class="filter-btn active" data-cat="all">הכל</button>
@@ -1966,7 +1971,8 @@ function toggleCatsDrawer(force) {
 }
 (function () {
     const bar = document.getElementById('toolbar'), ub = document.getElementById('user-bar');
-    const place = () => { bar.style.top = '0px'; };   // רק סרגל האירועים נשאר למעלה בגלילה
+    const place = () => { bar.style.top = document.body.classList.contains('adm-sticky') ? ub.offsetHeight + 'px' : '0px'; };   // רק סרגל האירועים נשאר למעלה בגלילה (אצל המנהלת — מתחת לשורה העליונה)
+    window.fbarPlace = place;
     place(); window.addEventListener('resize', place);
     const n = document.getElementById('fb-cats-n');
     const upd = () => { const k = bar.querySelectorAll('.fbar-cats .filter-btn.active:not([data-cat="all"])').length; n.textContent = k ? '(' + k + ')' : ''; document.getElementById('fb-cats-btn').classList.toggle('has-sel', k > 0); };
@@ -2405,6 +2411,15 @@ async function init() {
 
 let rtTimer = null, rtDirty = false;
 document.addEventListener('visibilitychange', () => { if (!document.hidden && rtDirty) { rtDirty = false; loadEvents(); } });
+// למנהלת: השורה העליונה (עם כפתור הניהול) נשארת קבועה בגלילה, ושורת הסינון מתחתיה
+let ubObs = null;
+function admStickyOn(on) {
+    document.body.classList.toggle('adm-sticky', !!on);
+    const ub = document.getElementById('user-bar'); if (!ub) return;
+    if (!on && window.fbarPlace) fbarPlace();
+    const set = () => { document.documentElement.style.setProperty('--ubh', ub.offsetHeight + 'px'); if (window.fbarPlace) fbarPlace(); };
+    if (on) { set(); if (!ubObs && window.ResizeObserver) { ubObs = new ResizeObserver(set); ubObs.observe(ub); } }
+}
 let rtStarted = false;
 function setupRealtime() {
     // עדכון חי — רק למנהלת (חיסכון במשאבי המסד). גולשים מקבלים רשימה עדכנית בכל כניסה, ובחזרה ללשונית אחרי 15 דקות
@@ -2457,6 +2472,7 @@ async function checkAuth() {
             if (currentRole === 'admin') {
                 document.getElementById('btn-approval-panel').style.display = 'inline-flex';
                 updateApprovalBadge();
+                admStickyOn(true);
             }
             // מנוי ההתראות במכשיר הזה משויך למשתמש המחובר (בשביל "האירוע שלך אושר")
             if (typeof ntSyncAdmin === 'function') ntSyncAdmin();
@@ -2679,6 +2695,7 @@ async function logout() {
     closeUserMenu();
     document.getElementById('user-menu-wrap').style.display = 'none';
     document.getElementById('btn-approval-panel').style.display = 'none';
+    admStickyOn(false);
     document.getElementById('btn-login-toolbar').style.display = 'inline-flex';
     await loadEvents();
 }
@@ -2831,7 +2848,7 @@ function rowToEvent(e) {
         date: e.date_display || (e.date_raw ? new Date(e.date_raw + 'T12:00:00').toLocaleDateString('he-IL', {weekday:'long',day:'numeric',month:'long',year:'numeric'}) : '-'),
         time: e.time || '-',
         location: e.location || 'חיפה',
-        price: e.price || 'כניסה חופשית',
+        price: withShekel(e.price) || 'כניסה חופשית',
         promo: e.promo || '',
         tickets: e.tickets || '',
         tickets2: e.tickets2 || '',
@@ -2861,6 +2878,45 @@ function quickRange(k) {
 function updQuick() {
     document.querySelectorAll('#fbar-quick .fq-btn').forEach(b => { const on = b.dataset.q === quickKey; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
 }
+// ₪ אוטומטי: מחיר שהוא רק מספרים (50 / 40-60 / 50, 70) מקבל ₪ מלפניו. טקסט אחר נשאר כמו שהוא
+function withShekel(p) {
+    const t = String(p || '').trim();
+    if (/^\d+(\s*[-–\/,+]\s*\d+)*$/.test(t)) return '₪' + t.replace(/\s*([-–\/,+])\s*/g, (m, c) => c === ',' ? ', ' : c);
+    return t;
+}
+// ── סינון לפי מחיר ──
+const PRICE_RANGES = [['free', 'כניסה חופשית', 0, 0], ['50', 'עד ₪50', 0, 50], ['100', '₪51–100', 51, 100], ['more', 'מעל ₪100', 101, Infinity]];
+let priceKey = '';
+function priceMin(e) {   // המחיר הזול ביותר שמופיע; חופשי = 0; בלי מספר = לא ידוע
+    const t = String(e.price || '').trim();
+    if (!t || t === '-' || /חופשי|חינם|ללא תשלום|free/i.test(t)) return 0;
+    const n = (t.match(/\d+/g) || []).map(Number).filter(x => x > 0 && x < 5000);
+    return n.length ? Math.min(...n) : null;
+}
+function priceOk(e) {
+    const r = PRICE_RANGES.find(x => x[0] === priceKey); if (!r) return true;
+    const m = priceMin(e); return m !== null && m >= r[2] && m <= r[3];
+}
+function closePriceMenu() { const m = document.getElementById('fq-price-menu'); if (m) m.hidden = true; const b = document.getElementById('fq-price'); if (b) b.setAttribute('aria-expanded', 'false'); }
+function togglePriceMenu(ev) {
+    if (ev) ev.stopPropagation();
+    if (priceKey) { setPriceFilter(''); return; }          // סינון פעיל — לחיצה מבטלת
+    const m = document.getElementById('fq-price-menu');
+    if (!m.hidden) { closePriceMenu(); return; }
+    const up = events.filter(e => !eventIsOver(e) && e.status !== 'pending');
+    m.innerHTML = PRICE_RANGES.map(r => { const save = priceKey; priceKey = r[0]; const n = up.filter(priceOk).length; priceKey = save;
+        return `<button type="button" role="menuitem" onclick="setPriceFilter('${r[0]}')"><span>${r[1]}</span><span class="fq-n">${n === 1 ? 'אירוע אחד' : n + ' אירועים'}</span></button>`; }).join('');
+    m.hidden = false; document.getElementById('fq-price').setAttribute('aria-expanded', 'true');
+}
+function setPriceFilter(k) {
+    priceKey = k || ''; closePriceMenu();
+    const r = PRICE_RANGES.find(x => x[0] === priceKey), b = document.getElementById('fq-price');
+    b.classList.toggle('active', !!r); b.setAttribute('aria-pressed', !!r);
+    document.getElementById('fq-price-lbl').textContent = r ? '💰 ' + r[1] + ' ✕' : '💰 מחיר ▾';
+    applyFilter();
+}
+document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('#fq-price-menu')) closePriceMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePriceMenu(); });
 function setQuick(k) {
     quickKey = quickKey === k ? '' : k;
     if (quickKey && dateFilter) {   // סינון מהיר מחליף תאריך שנבחר
@@ -2914,6 +2970,7 @@ function applyFilter() {
     if (dateFilter) list = list.filter(e => e.dateRaw === dateFilter || (e.dateEndRaw && e.dateRaw <= dateFilter && e.dateEndRaw >= dateFilter));
     if (quickKey) { const r = quickRange(quickKey); if (r) list = list.filter(e => e.dateRaw && e.dateRaw <= r[1] && (e.dateEndRaw || e.dateRaw) >= r[0]); }
     if (artistFilterId) { const a = artistsDir.find(x => +x.id === artistFilterId); if (a) list = list.filter(e => artistInEvent(a, e)); }
+    if (priceKey) list = list.filter(priceOk);
     if (searchVal) list = list.filter(e =>
         (e.title||'').toLowerCase().includes(searchVal) ||
         (e.desc||'').toLowerCase().includes(searchVal) ||
@@ -3761,7 +3818,8 @@ function waLine(e, links) {
 }
 function waBuild(kind, links, day, rows) {
     // kind 'date': לוח של תאריך שנבחר (גם בדיעבד) — מהאירועים שנשלפו מהמסד לאותו יום
-    const from = kind === 'date' ? day : waIso(kind === 'tomorrow' ? 1 : 0), to = kind === 'date' ? day : waIso(kind === 'tomorrow' ? 1 : kind === 'week' ? 6 : 0);
+    const monthEnd = (() => { const t = new Date(waIso(0) + 'T12:00:00'); return Math.round((new Date(t.getFullYear(), t.getMonth() + 1, 0, 12) - t) / 864e5); })();   // ימים עד סוף החודש
+    const from = kind === 'date' ? day : waIso(kind === 'tomorrow' ? 1 : 0), to = kind === 'date' ? day : waIso(kind === 'tomorrow' ? 1 : kind === 'week' ? 6 : kind === 'month' ? monthEnd : 0);
     const list = (kind === 'date' ? rows : events).filter(e => e.status !== 'pending' && e.status !== 'rejected' && e.dateRaw && e.dateRaw <= to && (e.dateEndRaw || e.dateRaw) >= from && (kind === 'date' || !eventIsOver(e)))
         .sort((a, b) => waMins(a) - waMins(b) || String(a.title).localeCompare(String(b.title), 'he'));
     const dayOf = e => (e.dateRaw > from ? e.dateRaw : from);
@@ -3769,17 +3827,20 @@ function waBuild(kind, links, day, rows) {
     const dated = list.filter(e => !ongoing.includes(e));
     const sep = '\n\n';
     const out = [];
-    if (kind === 'week') {
-        out.push(`חיפאית בתחתית\n${waDayLabel(from).split(' ').pop()}–${waDayLabel(to).split(' ').pop()}`);
+    const HEAD = '🔱\u200Fחיפאית בתחתית🔱';
+    if (kind === 'week' || kind === 'month') {
+        const range = `${waDayLabel(from).split(' ').pop()}–${waDayLabel(to).split(' ').pop()}`;
+        const monthName = new Date(from + 'T12:00:00').toLocaleDateString('he-IL', { month: 'long' });
+        out.push(`${HEAD}\n${kind === 'month' ? monthName + ' · ' + range : range}`);
         [...new Set(dated.map(dayOf))].sort().forEach(day => out.push(waDayLabel(day) + '\n\n' + dated.filter(e => dayOf(e) === day).map(e => waLine(e, links)).join(sep)));
-        if (ongoing.length) out.push('לאורך השבוע\n\n' + ongoing.map(e => waLine(e, links)).join(sep));
+        if (ongoing.length) out.push((kind === 'month' ? 'לאורך החודש' : 'לאורך השבוע') + '\n\n' + ongoing.map(e => waLine(e, links)).join(sep));
     } else {
         const rel = kind === 'tomorrow' ? 'מחר' : kind === 'date' ? '' : 'היום';
-        out.push(`חיפאית בתחתית\n${waDayLabel(from)}`);
+        out.push(`${HEAD}\n${waDayLabel(from)}`);
         if (dated.length) out.push(dated.map(e => waLine(e, links)).join(sep));
         if (ongoing.length) out.push(`ממשיכים גם ${rel || 'באותו יום'}\n\n` + ongoing.map(e => waLine(e, links)).join(sep));
     }
-    out.push('כל הפרטים: heifait-batahtit.co.il');
+    out.push('📛\u200F למי שרוצה להוסיף אירוע או להתעדכן באירועים נוספים: heifait-batahtit.co.il\n\n❇️ לצירוף חברים לקבוצת הווטסאפ:\n' + COMMUNITY_LINKS[0].url);
     // יישור לימין: כל שורה נפתחת בתו כיוון בלתי־נראה (RLM), כך שגם שורה של קישור או שם באנגלית מתיישרת לימין בוואטסאפ ובפייסבוק
     const rtl = t => t.split('\n').map(l => (l ? '\u200F' + l : l)).join('\n');
     return { text: list.length ? rtl(out.join('\n\n')) : '', count: list.length };
@@ -3808,7 +3869,7 @@ async function waBoard(kind) {
         }
     }
     const { text, count } = waBuild(waKind, document.getElementById('wa-links').checked, day, waDayRows.rows);
-    const label = waKind === 'date' ? 'ב-' + waDayLabel(day) : { today: 'היום', tomorrow: 'מחר', week: 'השבוע' }[waKind];
+    const label = waKind === 'date' ? 'ב-' + waDayLabel(day) : { today: 'היום', tomorrow: 'מחר', week: 'השבוע', month: 'החודש' }[waKind];
     document.getElementById('wa-out').hidden = !count;
     if (!count) { showToast(`אין אירועים ${label}`); return; }
     document.getElementById('wa-text').value = text;
